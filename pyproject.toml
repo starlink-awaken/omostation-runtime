@@ -7,13 +7,13 @@ dependencies = [
     "apscheduler>=3.11.3",
     "croniter>=7.0.0",
     "fastapi>=0.165.0",
-    "fastmcp>=4.2.2",
-    "httpx>=0.28.1",
+    "fastmcp>=4.2.6",
+    "httpx>=0.29.0",
     "pydantic>=2.14.4",
     "pyjwt>=2.15.1",
-    "pyyaml>=6.0.3",
+    "pyyaml>=6.0.4",
     "requests>=2.34.2",
-    "uvicorn>=0.54.0",
+    "uvicorn>=0.55.0",
     # LLM Gateway + 路径常量 (P0 #1 runtime cleanup)
     # - aetherforge 顶层包提供 _paths 路径常量 (被 llm_gateway.pricing 引用)
     #   必须显式声明顶层包, 因 aetherforge 自身是 workspace, 传递依赖不直接暴露
