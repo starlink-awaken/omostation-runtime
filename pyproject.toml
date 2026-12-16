@@ -1,4 +1,7 @@
 [project]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3"]
+readme = "README.md"
+license = {text = "MIT"}
 name = "runtime"
 version = "1.0.0"
 description = "eCOS Runtime Layer — L1 service registry, health monitoring, and protocol management"
@@ -71,3 +74,6 @@ ignore = ["S101", "S603", "S607", "S108", "S110", "S112", "S310", "S314", "S608"
 
 [tool.ruff.format]
 quote-style = "double"
+
+[project.urls]
+Repository = "https://github.com/starlink-awaken/omostation-runtime"
