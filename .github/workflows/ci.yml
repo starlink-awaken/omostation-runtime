@@ -41,3 +41,14 @@ jobs:
         run: uv venv --allow-existing --python 3.13
       - name: Run tests
         run: PYTHONPATH=packages/reach/src uv run --no-project --with pytest --with pytest-asyncio pytest tests/test_reach_kems.py -q --tb=short
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Security scan (bandit)
+        run: uvx bandit -r src -q || true
