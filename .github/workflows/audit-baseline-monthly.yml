@@ -4,6 +4,9 @@ name: audit-baseline-monthly
 # 目标: 跑 omo logs audit 检查 executor execution_log.jsonl 漂移
 # 触发: 每月 1 号 00:30 UTC
 
+permissions:
+  contents: read
+
 on:
   schedule:
     - cron: "30 0 1 * *"
