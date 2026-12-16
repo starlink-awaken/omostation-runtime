@@ -16,7 +16,7 @@ status: active
 > **Health**: See local CI and runtime probes
 > **SSOT**: 运行时健康、测试通过率、服务端口/工具计数以本项目 CI、运行时探针和 workspace governance SSOT 为准
 >
-> 系统全景参见：[`../../docs/PANORAMA.md`](https://github.com/starlink-awaken/omostation/blob/main/docs/PANORAMA.md)
+> 系统全景参见：[`https://github.com/starlink-awaken/omostation/blob/main/docs/PANORAMA.md`](https://github.com/starlink-awaken/omostation/blob/main/docs/PANORAMA.md)
 
 ---
 
@@ -72,4 +72,4 @@ cd projects/runtime && make test
 
 ## 架构概览
 
-参见工作区架构概览图：[`../../docs/ARCHITECTURE-DIAGRAM.md`](https://github.com/starlink-awaken/omostation/blob/main/docs/ARCHITECTURE-DIAGRAM.md)
+参见工作区架构概览图：[`https://github.com/starlink-awaken/omostation/blob/main/docs/ARCHITECTURE-DIAGRAM.md`](https://github.com/starlink-awaken/omostation/blob/main/docs/ARCHITECTURE-DIAGRAM.md)
