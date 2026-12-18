@@ -12,6 +12,8 @@ build/
 .venv/
 venv/
 .venv.bak/
+# 带日期戳的脚本备份 (tar/脚本自留, 不入库)
+*.bak-*
 
 # ── uv ──
 uv.lock
