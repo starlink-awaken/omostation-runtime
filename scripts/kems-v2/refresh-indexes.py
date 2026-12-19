@@ -259,6 +259,13 @@ def main():
     ap.add_argument("--root", required=True, help="域根绝对路径")
     args = ap.parse_args()
     domain = resolve_root(args.root)
+    _mref = Path.home() / "Documents" / "@管理域" / "_meta" / "刷新索引.py"
+    if not os.environ.get("KEMS_ALLOW_LEGACY") and _mref.is_file():
+        sys.stderr.write(
+            "⚠️ 已停用域内 KEMS 索引写入：域内只保留原始文档与 INDEX.md，索引统一在 @管理域。\n"
+            f"   请改用：python3 {_mref}\n"
+            "   （确需旧行为：KEMS_ALLOW_LEGACY=1 再运行）\n")
+        sys.exit(2)
     info = load_domain_info(domain)
 
     print("=" * 60)
