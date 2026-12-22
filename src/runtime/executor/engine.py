@@ -54,12 +54,21 @@ def _runtime_required_capabilities(tools: list[dict] | None = None) -> list[str]
 def _resolve_llm_provider_and_model(
     requested_model: str | None, tools: list[dict] | None = None
 ) -> tuple[Any | None, str | None, dict[str, Any]]:
-    from llm_gateway._legacy.detection import (  # type: ignore[reportMissingImports]
-        detect_backends,  # type: ignore[reportMissingImports]
-    )
-    from llm_gateway._legacy.registry_data_loader import (  # type: ignore[reportMissingImports]
-        route_role_request,  # type: ignore[reportMissingImports]
-    )
+    try:
+        from llm_gateway._legacy.detection import (  # type: ignore[reportMissingImports]
+            detect_backends,  # type: ignore[reportMissingImports]
+        )
+        from llm_gateway._legacy.registry_data_loader import (  # type: ignore[reportMissingImports]
+            route_role_request,  # type: ignore[reportMissingImports]
+        )
+        legacy_registry = True
+    except ModuleNotFoundError:
+        # The gateway's public v0.5 API replaced the removed ``_legacy``
+        # namespace. Keep the runtime usable while retaining role metadata.
+        from llm_gateway.detection import detect_backends  # type: ignore[reportMissingImports]
+
+        route_role_request = None
+        legacy_registry = False
 
     providers = [provider for provider in detect_backends() if getattr(provider, "provider_name", "") != "none"]
     route_role = _runtime_role_for_llm(tools)
@@ -67,7 +76,7 @@ def _resolve_llm_provider_and_model(
     route_info: dict[str, Any] = {
         "role": route_role,
         "required_capabilities": required_capabilities,
-        "selection_mode": "registry_route",
+        "selection_mode": "registry_route" if legacy_registry else "modern_detection",
         "fallback_used": False,
     }
 
@@ -76,7 +85,9 @@ def _resolve_llm_provider_and_model(
         return None, None, route_info
 
     providers_by_name = {provider.provider_name: provider for provider in providers}
-    selection = route_role_request(route_role, required_capabilities=required_capabilities)
+    selection = (
+        route_role_request(route_role, required_capabilities=required_capabilities) if route_role_request else None
+    )
     if selection is not None:
         route_info["selected_provider"] = selection.provider_name
         route_info["selected_model"] = selection.model.id
@@ -242,13 +253,29 @@ class AgentRuntime:
         """调用 LLM API。使用 llm_gateway 统一网关。"""
         import asyncio
 
-        from llm_gateway._legacy.audit import (  # type: ignore[reportMissingImports]
-            record_llm_audit,  # type: ignore[reportMissingImports]
-        )
-        from llm_gateway._legacy.provider import (  # type: ignore[reportMissingImports]
-            LLMRequest,
-            ToolSchema,
-        )
+        try:
+            from llm_gateway._legacy.audit import (  # type: ignore[reportMissingImports]
+                record_llm_audit,  # type: ignore[reportMissingImports]
+            )
+            from llm_gateway._legacy.provider import (  # type: ignore[reportMissingImports]
+                LLMRequest,
+                ToolSchema,
+            )
+        except ModuleNotFoundError:
+            from llm_gateway.provider import (  # type: ignore[reportMissingImports]
+                LLMRequest,
+                ToolSchema,
+                record_llm_cost,
+            )
+
+            def record_llm_audit(**kwargs: Any) -> None:
+                """Bridge modern cost recording to the runtime audit seam."""
+
+                record_llm_cost(
+                    str(kwargs.get("model") or "unknown"),
+                    int(kwargs.get("input_tokens") or 0),
+                    int(kwargs.get("output_tokens") or 0),
+                )
 
         provider, requested_model, route_info = _resolve_llm_provider_and_model(self.model, tools=tools)
         if provider is None:
@@ -325,15 +352,24 @@ class AgentRuntime:
             task_id = str((request_context or {}).get("task_id") or "runtime-task")
             total_cost_usd = 0.0
             try:
-                from llm_gateway.registry_data_loader import (  # type: ignore[reportMissingImports]
-                    estimate_model_cost,  # type: ignore[reportMissingImports]
-                )
+                try:
+                    from llm_gateway.registry_data_loader import (  # type: ignore[reportMissingImports]
+                        estimate_model_cost,  # type: ignore[reportMissingImports]
+                    )
 
-                total_cost_usd = estimate_model_cost(
-                    model_id,
-                    int(usage.get("prompt_tokens", 0)),
-                    int(usage.get("completion_tokens", 0)),
-                )
+                    total_cost_usd = estimate_model_cost(
+                        model_id,
+                        int(usage.get("prompt_tokens", 0)),
+                        int(usage.get("completion_tokens", 0)),
+                    )
+                except ModuleNotFoundError:
+                    from llm_gateway.budget import estimate_cost  # type: ignore[reportMissingImports]
+
+                    total_cost_usd = estimate_cost(
+                        model_id,
+                        int(usage.get("prompt_tokens", 0)),
+                        int(usage.get("completion_tokens", 0)),
+                    )
             except Exception:  # noqa: BLE001  # defensive fallback
                 total_cost_usd = 0.0
 
