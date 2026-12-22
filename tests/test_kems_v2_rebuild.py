@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,11 +12,14 @@ TOOLS = Path(__file__).resolve().parents[1] / "scripts" / "kems-v2"
 
 
 def run_tool(script: str, *args: str, expected: int = 0) -> str:
+    # 显式放行旧版域内索引写入，避免宿主机存在 ~/Documents/@管理域 时行为漂移
+    env = {**os.environ, "KEMS_ALLOW_LEGACY": "1"}
     result = subprocess.run(
         [sys.executable, TOOLS / script, *args],
         check=False,
         text=True,
         capture_output=True,
+        env=env,
     )
     output = result.stdout + result.stderr
     assert result.returncode == expected, output
@@ -143,8 +147,41 @@ def test_kems_v2_rebuild_is_workspace_native_and_cross_domain(tmp_path: Path) ->
 
 
 def test_kems_v2_has_no_documents_default_paths() -> None:
-    forbidden = ("~", "~/Documents", "DEFAULT_DOMAINS")
+    # 禁止 Documents 默认域声明，不禁裸 '~'（注释/区间文案中会出现波浪号）
+    forbidden = ("~/Documents", "DEFAULT_DOMAINS")
     for script in TOOLS.glob("*.py"):
         text = script.read_text(encoding="utf-8")
         for token in forbidden:
             assert token not in text, (script.name, token)
+
+
+def _legacy_index_env(fake_home: Path, allow_legacy: bool) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k != "KEMS_ALLOW_LEGACY"}
+    env["HOME"] = str(fake_home)
+    if allow_legacy:
+        env["KEMS_ALLOW_LEGACY"] = "1"
+    return env
+
+
+def test_refresh_indexes_guard_blocks_when_management_script_present(tmp_path: Path) -> None:
+    fake_home = tmp_path / "home"
+    mref = fake_home / "Documents" / "@管理域" / "_meta" / "刷新索引.py"
+    mref.parent.mkdir(parents=True)
+    mref.write_text("# management index entry\n", encoding="utf-8")
+    domain = tmp_path / "domain"
+    make_domain(domain)
+
+    blocked = subprocess.run(
+        [sys.executable, TOOLS / "refresh-indexes.py", "--root", str(domain)],
+        check=False, text=True, capture_output=True,
+        env=_legacy_index_env(fake_home, allow_legacy=False),
+    )
+    assert blocked.returncode == 2
+    assert "KEMS_ALLOW_LEGACY=1" in blocked.stderr
+
+    allowed = subprocess.run(
+        [sys.executable, TOOLS / "refresh-indexes.py", "--root", str(domain)],
+        check=False, text=True, capture_output=True,
+        env=_legacy_index_env(fake_home, allow_legacy=True),
+    )
+    assert allowed.returncode == 0, allowed.stdout + allowed.stderr
