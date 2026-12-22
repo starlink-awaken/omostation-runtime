@@ -60,8 +60,7 @@ _RULES = _load_kei_rules(
     os.environ.get("KEI_CONFIG_PATH", "kei.yaml"),
     os.environ.get("ECOS_EXECUTION_ROLE", "default"),
 )
-_workspace_root = Path(__file__).resolve().parents[4]  # runtime/src/runtime/kei_sandbox.py → workspace root
-_DEFAULT_AUDIT = _workspace_root / "runtime" / "data" / "kei_audit.jsonl"
+_DEFAULT_AUDIT = Path.home() / ".local" / "state" / "runtime" / "kei_audit.jsonl"
 _AUDIT_FILE = Path(os.environ.get("KEI_AUDIT_FILE", str(_DEFAULT_AUDIT)))  # Set by enable_sandbox()
 _IN_AUDIT = False  # Recursion guard
 
@@ -266,7 +265,7 @@ def enable_sandbox(config_path: str = "kei.yaml", audit_file: str | None = None,
         config_path: Path to kei.yaml rules file.
         audit_file:  Path where audit records are written (JSONL).
                      Falls back to $AUDIT_FILE_PATH env var, then
-                     $HOME/runtime/audit/kei-audit.jsonl.
+                     $HOME/.local/state/runtime/kei_audit.jsonl.
         role:        The execution role (e.g. 'generator', 'evaluator') used to load
                      role-specific rules from the 'roles' section of kei.yaml.
     """
@@ -282,7 +281,10 @@ def enable_sandbox(config_path: str = "kei.yaml", audit_file: str | None = None,
     if audit_file is None:
         audit_file = os.environ.get("AUDIT_FILE_PATH", str(_DEFAULT_AUDIT))
     _AUDIT_FILE = Path(audit_file)
-    _AUDIT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _AUDIT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
 
     sys.addaudithook(_audit_hook)
     record_audit(
