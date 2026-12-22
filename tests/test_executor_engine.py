@@ -13,6 +13,32 @@ import pytest
 # ── _log_execution ──────────────────────────────────────────────────────
 
 
+def _resolve_omo_src() -> Path:
+    """Locate a real ``projects/omo/src`` tree for debt-broker integration tests.
+
+    Works both in the monorepo sibling layout (``<ws>/projects/runtime``) and in
+    isolated worktrees where ``omo`` is importable from the test environment.
+    """
+    candidates: list[Path] = []
+    for anchor in (Path(__file__).resolve(), Path.cwd().resolve()):
+        for parent in anchor.parents:
+            candidates.append(parent / "projects" / "omo" / "src")
+    for candidate in candidates:
+        if (candidate / "omo" / "omo_ingress_debt.py").is_file():
+            return candidate.resolve()
+    try:
+        import omo  # type: ignore[import-not-found]
+    except ImportError as exc:
+        pytest.skip(f"omo source not importable in this environment: {exc}")
+    pkg_file = getattr(omo, "__file__", None)
+    if pkg_file:
+        omo_src = Path(pkg_file).resolve().parent.parent
+        if (omo_src / "omo" / "omo_ingress_debt.py").is_file():
+            return omo_src
+    pytest.skip("omo.omo_ingress_debt source not available for debt broker test")
+
+
+
 def test_log_execution_writes_jsonl():
     """_log_execution writes a valid JSONL entry."""
     with tempfile.NamedTemporaryFile(mode="w", suffix=".jsonl", delete=False) as tf:
@@ -465,7 +491,7 @@ def test_call_llm_budget_policy_rejects_and_registers_debt(tmp_path):
             (tmp_path / ".omo" / "debt" / "items").mkdir(parents=True, exist_ok=True)
             omo_src = tmp_path / "projects" / "omo" / "src"
             omo_src.parent.mkdir(parents=True, exist_ok=True)
-            real_omo_src = Path(__file__).parent.parent.parent.parent / "projects" / "omo" / "src"
+            real_omo_src = _resolve_omo_src()
             omo_src.symlink_to(real_omo_src, target_is_directory=True)
             with mock.patch("llm_gateway.budget.estimate_cost", return_value=0.42):
                 rt = AgentRuntime()
@@ -509,7 +535,7 @@ def test_budget_debt_lock_prevents_concurrent_occurrence_loss(tmp_path):
     debt_dir.mkdir(parents=True, exist_ok=True)
     omo_src = tmp_path / "projects" / "omo" / "src"
     omo_src.parent.mkdir(parents=True, exist_ok=True)
-    real_omo_src = Path(__file__).parent.parent.parent.parent / "projects" / "omo" / "src"
+    real_omo_src = _resolve_omo_src()
     omo_src.symlink_to(real_omo_src, target_is_directory=True)
     with mock.patch.dict(os.environ, {"WORKSPACE": str(tmp_path)}):
         # 跑 5 次 (单进程顺序执行, 但验证 file 锁路径 + yaml.dump 都 OK)
@@ -538,7 +564,7 @@ def test_budget_debt_yaml_safe_for_special_chars_in_task_id(tmp_path):
     debt_dir.mkdir(parents=True, exist_ok=True)
     omo_src = tmp_path / "projects" / "omo" / "src"
     omo_src.parent.mkdir(parents=True, exist_ok=True)
-    real_omo_src = Path(__file__).parent.parent.parent.parent / "projects" / "omo" / "src"
+    real_omo_src = _resolve_omo_src()
     omo_src.symlink_to(real_omo_src, target_is_directory=True)
     # 含冒号/井号/换行/前导横线
     weird_task_id = "task:foo #bar\n-baz end"
@@ -712,7 +738,7 @@ def test_budget_policy_includes_task_id_and_model_in_route_info(tmp_path):
             (tmp_path / ".omo" / "debt" / "items").mkdir(parents=True, exist_ok=True)
             omo_src = tmp_path / "projects" / "omo" / "src"
             omo_src.parent.mkdir(parents=True, exist_ok=True)
-            real_omo_src = Path(__file__).parent.parent.parent.parent / "projects" / "omo" / "src"
+            real_omo_src = _resolve_omo_src()
             omo_src.symlink_to(real_omo_src, target_is_directory=True)
             with mock.patch("llm_gateway.budget.estimate_cost", return_value=0.02):
                 rt = AgentRuntime()
@@ -778,7 +804,7 @@ def test_budget_debt_reuse_does_not_create_duplicate_files(tmp_path):
             (tmp_path / ".omo" / "debt" / "items").mkdir(parents=True, exist_ok=True)
             omo_src = tmp_path / "projects" / "omo" / "src"
             omo_src.parent.mkdir(parents=True, exist_ok=True)
-            real_omo_src = Path(__file__).parent.parent.parent.parent / "projects" / "omo" / "src"
+            real_omo_src = _resolve_omo_src()
             omo_src.symlink_to(real_omo_src, target_is_directory=True)
             with mock.patch("llm_gateway.budget.estimate_cost", return_value=0.5):
                 rt = AgentRuntime()
