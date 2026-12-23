@@ -47,6 +47,8 @@ make sync-state
 
 ## Gotchas
 
+- Dependabot 语言依赖分组仅含 minor/patch（`update-types`），跨大版本单独开 PR；`groups` 配 `patterns: ["*"]` 会绕过 `ignore` 的 semver-major 限制。
+
 - `运行状态和健康事实写入 OMO/SSOT，不在 README 维护快照。`
 - 端口和 daemon 暴露面以协议注册表为准。
 - `uv.lock` 已入库跟踪（勿重新加入 `.gitignore`）；本地 `uv lock` 更新后直接提交锁文件。
