@@ -2,7 +2,7 @@
 type: ssot
 owner: governance-team
 last_updated: 2026-09-03
-last-reviewed: 2026-09-18
+last-reviewed: 2026-12-23
 
 lifecycle: entry
 status: active
@@ -49,6 +49,7 @@ make sync-state
 
 - `运行状态和健康事实写入 OMO/SSOT，不在 README 维护快照。`
 - 端口和 daemon 暴露面以协议注册表为准。
+- `uv.lock` 已入库跟踪（勿重新加入 `.gitignore`）；本地 `uv lock` 更新后直接提交锁文件。
 
 ## Verification
 
