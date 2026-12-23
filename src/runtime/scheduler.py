@@ -19,8 +19,29 @@ from runtime.matrix import health_check_url, list_services
 from runtime.state_schema import validate_runtime_health_snapshot
 
 STATE_FILE = Path(os.environ.get("RUNTIME_HOME", Path.home() / "runtime")) / "matrix_state.json"
-# Compute OMO state path from RUNTIME_HOME or workspace root
-_workspace_root = Path(__file__).resolve().parents[4]  # runtime/src/runtime/scheduler.py → workspace root
+
+
+def _resolve_workspace_root() -> Path:
+    """Resolve the workspace root from env or checkout layout without fixed parent depth."""
+    for env_key in ("WORKSPACE_ROOT", "WORKSPACE"):
+        val = os.environ.get(env_key)
+        if val:
+            return Path(val).expanduser()
+    omo_state = os.environ.get("OMO_STATE_FILE")
+    if omo_state:
+        p = Path(omo_state).expanduser()
+        if p.parent.name == "state" and p.parent.parent.name == ".omo":
+            return p.parent.parent.parent.resolve()
+    for candidate in Path(__file__).resolve().parents:
+        if (candidate / "projects" / "omo").is_dir() and (
+            (candidate / ".gitmodules").is_file() or (candidate / ".git").exists()
+        ):
+            return candidate
+    fallback = Path.home() / "Workspace"
+    return fallback if fallback.is_dir() else Path.cwd()
+
+
+_workspace_root = _resolve_workspace_root()
 OMO_STATE_FILE = Path(os.environ.get("OMO_STATE_FILE", str(_workspace_root / ".omo" / "state" / "system_health.yaml")))
 
 
@@ -457,8 +478,11 @@ class MatrixScheduler:
     def run_entropy_gc(self):
         print("🧹 [X2 Anti-Entropy] Running Pan-Entropy GC...")
         workspace = _workspace_root
+        omo_dir = workspace / ".omo"
+        if not omo_dir.is_dir():
+            return
         compacted = archive_resolved_debt_items(
-            workspace / ".omo",
+            omo_dir,
             now=time.time(),
             older_than_seconds=604800,
         )
