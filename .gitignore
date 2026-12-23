@@ -16,7 +16,7 @@ venv/
 *.bak-*
 
 # ── uv ──
-uv.lock
+# uv.lock 已入库跟踪：作为可复现解析基准，勿加入 .gitignore
 
 # ── IDE ──
 .idea/
