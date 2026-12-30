@@ -7,7 +7,7 @@ version = "1.0.0"
 description = "eCOS Runtime Layer — L1 service registry, health monitoring, and protocol management"
 requires-python = ">=3.13"
 dependencies = [
-    "apscheduler>=3.11.3",
+    "apscheduler>=3.11.4",
     "croniter>=8.0.0",
     "fastapi>=0.168.3",
     "fastmcp>=4.2.10",
